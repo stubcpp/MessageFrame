@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-08-15
+
+### Changed
+
+- `MessageFrame` class marked `final` to forbid inheritance. The class has no
+  virtual destructor and is designed as a value type, so inheriting from it
+  was a potential undefined-behavior trap (deleting through a base pointer).
+- `CMakeLists.txt` project version aligned to `1.1.1`.
+
 ## [1.1.0] - 2026-08-15
 
 ### Added

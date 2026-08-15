@@ -25,7 +25,7 @@
 
 namespace msgframe {
 	
-class MessageFrame {
+class MessageFrame final {
     public:
         MessageFrame() = default;
         explicit MessageFrame(const FrameConfig& config) : parameters(config) {}
