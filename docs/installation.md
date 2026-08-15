@@ -186,8 +186,8 @@ target_sources(your_project_target PRIVATE
 ```
 
 **Visual Studio IDE:**
-1. Project → Properties → C/C++ → General → Additional Include
+1. Project -> Properties -> C/C++ -> General -> Additional Include
    Directories: add paths to your copied `include/`,
    `third_party/msgpack/include/`, and `third_party/robin_map/include/`.
-2. Solution Explorer → Add → Existing Item... → select the four `.cpp`
+2. Solution Explorer -> Add -> Existing Item... -> select the four `.cpp`
    files from `src/`.

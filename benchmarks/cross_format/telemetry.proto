@@ -1,0 +1,16 @@
+syntax = "proto3";
+package bench;
+
+message TelemetryValue {
+  oneof v {
+    double d = 1;
+    int64 i = 2;
+    bool b = 3;
+    string s = 4;
+  }
+}
+
+message TelemetryFrame {
+  map<string, TelemetryValue> params = 1;
+  bytes attachment = 2;
+}

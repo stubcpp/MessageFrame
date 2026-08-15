@@ -111,6 +111,17 @@ if(MSGFRAME_BUILD_BENCHMARKS)
 endif()
 
 # ------------------------------------------------------------------
+# CROSS-FORMAT BENCHMARK — optional; requires a system protobuf.
+# Enable with: -DMSGFRAME_BUILD_CROSS_BENCHMARK=ON
+# See docs/performance.md for results and methodology.
+# ------------------------------------------------------------------
+option(MSGFRAME_BUILD_CROSS_BENCHMARK "Build cross-format benchmark (MessageFrame vs protobuf vs JSON vs msgpack)" OFF)
+
+if(MSGFRAME_BUILD_CROSS_BENCHMARK)
+    add_subdirectory(benchmarks/cross_format)
+endif()
+
+# ------------------------------------------------------------------
 # TESTS — unit tests for correctness (zero-dependency harness).
 # Built by default; disable with: -DMSGFRAME_BUILD_TESTS=OFF
 # enable_testing()/add_test() allow running via `ctest`.

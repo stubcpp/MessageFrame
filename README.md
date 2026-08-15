@@ -94,7 +94,13 @@ internals, the full frame layout, and how `FrameConfig` works under the hood.
 #include <iostream>
 #include <vector>
 
-msgframe::MessageFrame msg(/*msg_id=*/1001, /*msg_type=*/1, /*src_id=*/50, /*tgt_id=*/99, /*msg_cnt=*/1);
+msgframe::MessageFrame msg(
+    1001, // message ID
+    1,    // message type
+    50,   // source ID
+    99,   // target ID
+    1     // message counter
+);
 
 msg.add("sensor_alpha", "voltage",    msgframe::VALUE(12.6));
 msg.add("device_core",  "fw_version", msgframe::VALUE("v3.2.1"));
@@ -142,8 +148,8 @@ are vendored as Git submodules. See the
 ## Performance
 
 Measured on an Intel Core 7 240H (Ubuntu 22.04, GCC, Release build). Unless
-noted otherwise, times cover the full per-message cycle: `add` →
-`serialize` → `deserialize`.
+noted otherwise, times cover the full per-message cycle: `add` ->
+`serialize` -> `deserialize`.
 
 | Scenario | Time per message | Throughput | Packed size |
 |---|---|---|---|
@@ -170,13 +176,43 @@ Point lookups stay at roughly 60 ns even at 1024 entries, since
 chained nodes. Full results and methodology are in the
 [performance benchmarks](docs/performance.md).
 
+### Cross-format comparison: MessageFrame vs Protobuf, nlohmann/json, msgpack-cxx
+
+The same telemetry scenario — mixed-type parameters plus an optional 1 MiB
+binary attachment, full `add` -> `serialize` -> `deserialize` cycle — measured
+against a schema-based `map<string, oneof>` protobuf message, `nlohmann/json`,
+and raw `msgpack-cxx`. Min-of-3 passes, single thread, GCC,
+built with the repository Release defaults (`-O3 -march=native`, LTO).
+
+| Scenario | MessageFrame | MessageFrame + hint | protobuf | nlohmann/json | msgpack-cxx\* |
+|---|---|---|---|---|---|
+| 4 parameters | 0.59 us | — | 0.58 us | 1.64 us | 0.28 us |
+| 32 parameters | 3.04 us | — | 4.76 us | 10.56 us | 1.04 us |
+| 127 parameters (vector mode) | 11.28 us | — | 19.52 us | 47.09 us | 3.57 us |
+| 150 parameters (hash-map mode) | 24.01 us | 19.85 us | 22.76 us | 64.94 us | 4.18 us |
+| 1,024 parameters | 196.50 us | 157.46 us | 303.52 us | 471.40 us | 27.22 us |
+| 4 params + 1 MiB IQ attachment | 189.76 us | — | 276.07 us | 14,159 us | 138.86 us |
+
+\* `msgpack-cxx` has no in-memory document, typed value model, header, or
+two-part key addressing — it measures the raw wire format only and is shown
+as a baseline floor, not an equivalent API.
+
+MessageFrame is faster than protobuf on large frames (up to ~2x at 1,024
+parameters) and statistically tied with it at 4 and 150 parameters without
+the sizing hint; passing `FrameConfig::initial_reserve` (see
+[architecture.md](docs/architecture.md#sizing-hint-via-frameconfig-optional))
+pulls it ahead at 150 and 1,024 parameters. JSON trails everywhere and is
+~70x slower whenever a binary attachment is involved. Full methodology,
+per-phase timings, wire sizes, and fairness caveats are in
+[performance.md](docs/performance.md#cross-format-comparison-benchmarkscross_format).
+
 ## Documentation
 
 - [Architecture & internals](docs/architecture.md) — `HybridMessageMap`, the three-part layout, `FrameConfig`, project structure
 - [API guide](docs/api-guide.md) — full usage example, `add()`/`set()`/`update()`, `FlatKey`, SSO, `clear()`
 - [Installation guide](docs/installation.md) — all four integration methods
 - [Cross-Platform Compatibility Guide](docs/cross_platform_compatibility.md) — Cross-Language Interoperability
-- [Performance benchmarks](docs/performance.md) — full results table
+- [Performance benchmarks](docs/performance.md) — standalone scaling + cross-format comparison vs protobuf/JSON/msgpack
 - [Guidance for AI assistants](docs/for-ai-assistants.md) — integration rules for LLM-based coding tools
 
 ## Contributing
