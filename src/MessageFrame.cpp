@@ -52,7 +52,12 @@ namespace msgframe {
 
         try {
             // Parse the MessagePack object tree "on the fly"
-            msgpack::object_handle oh = msgpack::unpack(reinterpret_cast<const char*>(data), size);
+            // A parameter or an attachment takes at least 4 bytes, so a larger element count is false.
+            // msgpack would allocate memory for the declared count before reading the elements.
+            const size_t max_count = size / 4 + 8; // + 8: the header fields
+            const size_t max_depth = 8;            // a frame needs 3 levels
+            const msgpack::unpack_limit limits(max_count, max_count, size, size, size, max_depth);
+            msgpack::object_handle oh = msgpack::unpack(reinterpret_cast<const char*>(data), size, nullptr, nullptr, limits);
             msgpack::object const& root_obj = oh.get();
 
             // Root element must be an array of 3 elements
@@ -88,7 +93,9 @@ namespace msgframe {
                         if (pair_ptr[1].type == msgpack::type::BIN) {
                             size_t bin_size = pair_ptr[1].via.bin.size;
                             raw_data.resize(bin_size);
-                            std::memcpy(raw_data.data(), pair_ptr[1].via.bin.ptr, bin_size);
+                            if (bin_size > 0) {
+                                std::memcpy(raw_data.data(), pair_ptr[1].via.bin.ptr, bin_size);
+                            }
                         }
                     }
                 }

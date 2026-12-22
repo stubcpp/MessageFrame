@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.2] - 2026-12-22
+
+### Fixed
+
+- A parameter marked as a string whose value is not a string left a
+  `ParameterValue` of type `String` without a constructed `std::string`; its
+  destructor was undefined behavior. `deserialize()` now rejects such a frame
+  cleanly.
+- `deserialize()` limits element counts by the size of the frame and nesting to
+  8 levels: a frame of a few bytes could make it request gigabytes of memory.
+- No `memcpy` from/to a null pointer for an attachment without data.
+
 ## [1.1.1] - 2026-08-15
 
 ### Changed

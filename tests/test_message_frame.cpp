@@ -1,6 +1,7 @@
 // tests/test_message_frame.cpp
 #include "test_framework.hpp"
 #include <messageframe/MessageFrame.hpp>
+#include <msgpack.hpp>
 #include <vector>
 #include <cstring>
 
@@ -70,6 +71,59 @@ TEST(Serialization, CapacityRetentionOnConsecutiveSerializations) {
     // A second serialization to the same buffer should not provoke new allocations.
     msg.serialize(shared_network_buffer);
     CHECK_EQ(shared_network_buffer.capacity(), cap_after_first);
+}
+
+TEST(Serialization, StringParameterWithNonStringValueIsRejected) {
+    // [String, 42]: the value must not end up as Type::String without a constructed std::string
+    // inside, or its destructor destroys garbage.
+    msgpack::zone zone;
+    const std::vector<int> wire{ static_cast<int>(ParameterValue::Type::String), 42 };
+    const msgpack::object obj(wire, zone);
+
+    ParameterValue value(int64_t{ 7 });
+    bool thrown = false;
+    try {
+        value.unpack(&obj);
+    } catch (const std::exception&) {
+        thrown = true;
+    }
+    CHECK(thrown);
+    CHECK(value.getType() == ParameterValue::Type::Unknown);
+}
+
+TEST(Serialization, FalseElementCountsAndDeepNestingAreRejected) {
+    MessageFrame msg;
+    // [nil, map that claims 2^28 pairs
+    const std::vector<uint8_t> big_map{ 0x93, 0xC0, 0xDF, 0x10, 0x00, 0x00, 0x00 };
+    CHECK_FALSE(msg.deserialize(big_map.data(), big_map.size()));
+    // [nil, {}, array that claims 2^28 elements
+    const std::vector<uint8_t> big_array{ 0x93, 0xC0, 0x80, 0xDD, 0x10, 0x00, 0x00, 0x00 };
+    CHECK_FALSE(msg.deserialize(big_array.data(), big_array.size()));
+
+    // [nil, {}, [[[...]]]]: well-formed MessagePack, but no frame is nested that deep
+    std::vector<uint8_t> deep{ 0x93, 0xC0, 0x80 };
+    deep.insert(deep.end(), 1000, 0x91);
+    deep.push_back(0xC0);
+    CHECK_FALSE(msg.deserialize(deep.data(), deep.size()));
+}
+
+TEST(Serialization, SmallestElementsRoundTrip) {
+    // Empty names and empty data are the smallest attachments, the tightest case for the limit
+    // on element counts in deserialize().
+    MessageFrame source;
+    for (int i = 0; i < 5000; ++i) source.add_attachment("", {});
+    std::vector<uint8_t> buffer;
+    source.serialize(buffer);
+    MessageFrame target;
+    CHECK(target.deserialize(buffer.data(), buffer.size()));
+    CHECK_EQ(target.get_attachments().size(), size_t{ 5000 });
+
+    // The same for parameters: short keys and one-byte values
+    MessageFrame params;
+    for (char c = 'a'; c <= 'z'; ++c) params.add("", std::string(1, c), ParameterValue(true));
+    params.serialize(buffer);
+    CHECK(target.deserialize(buffer.data(), buffer.size()));
+    CHECK_EQ(target.parameters_size(), size_t{ 26 });
 }
 
 TEST(Serialization, MalformedBinaryBufferReturnsFalseGracefully) {

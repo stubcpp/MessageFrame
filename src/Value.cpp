@@ -180,11 +180,15 @@ namespace msgframe {
         }
 
         uint8_t raw_type = obj.via.array.ptr[0].as<uint8_t>();
-        type = static_cast<Type>(raw_type);
+        const Type wire_type = static_cast<Type>(raw_type);
 
         const auto& val_obj = obj.via.array.ptr[1];
 
-        switch (type) {
+        // `type` becomes String only after the string has been constructed: as<>() throws if the value
+        // is not a string, and the destructor would then destroy a std::string that does not exist.
+        if (wire_type != Type::String) type = wire_type;
+
+        switch (wire_type) {
         case Type::Int64:
             value.intValue = val_obj.as<int64_t>();
             break;
@@ -201,6 +205,7 @@ namespace msgframe {
             // Construct std::string in place DIRECTLY from string_view.
             // Now ONE copy/SSO happens, and no temporary string is created at all!
             ::new (value.stringBuffer) std::string(sv);
+            type = Type::String;
             break;
         }
         default:
