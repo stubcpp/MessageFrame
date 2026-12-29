@@ -44,7 +44,7 @@ namespace msgframe {
     HybridMessageMap::HybridMessageMap() : HybridMessageMap(FrameConfig{}) {}
 
     HybridMessageMap::HybridMessageMap(const FrameConfig& config)
-        : cfg_(config), is_vector_mode(true), map_storage(nullptr) {
+        : is_vector_mode(true), cfg_(config), map_storage(nullptr) {
         prime_storage();
     }
 
