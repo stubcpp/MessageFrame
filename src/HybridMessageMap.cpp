@@ -6,6 +6,7 @@
 #include <algorithm> 
 #include <vector>
 #include <cstring>
+#include <utility>
 
 
 namespace msgframe {
@@ -67,16 +68,23 @@ namespace msgframe {
     HybridMessageMap::~HybridMessageMap() noexcept {};
 
     // Moving objects
-    HybridMessageMap::HybridMessageMap(HybridMessageMap&& other) noexcept 
-        : is_vector_mode(other.is_vector_mode),
+    // The source is left empty in vector mode: in map mode it would keep pointing
+    // at a map_storage that no longer exists.
+    HybridMessageMap::HybridMessageMap(HybridMessageMap&& other) noexcept
+        : is_vector_mode(std::exchange(other.is_vector_mode, true)),
           vector_storage(std::move(other.vector_storage)),
-          map_storage(std::move(other.map_storage)) {}
+          cfg_(other.cfg_),
+          map_storage(std::move(other.map_storage)) {
+        other.vector_storage.clear();
+    }
 
     HybridMessageMap& HybridMessageMap::operator=(HybridMessageMap&& other) noexcept {
         if (this != &other) {
-            is_vector_mode = other.is_vector_mode;
+            is_vector_mode = std::exchange(other.is_vector_mode, true);
             vector_storage = std::move(other.vector_storage);
+            cfg_ = other.cfg_;
             map_storage = std::move(other.map_storage);
+            other.vector_storage.clear();
         }
         return *this;
     }

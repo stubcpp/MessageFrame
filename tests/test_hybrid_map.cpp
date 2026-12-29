@@ -4,6 +4,7 @@
 #include <messageframe/Structures.hpp>
 #include <messageframe/Value.hpp>
 #include <string>
+#include <utility>
 
 using msgframe::HybridMessageMap;
 using msgframe::ParameterValue;
@@ -72,6 +73,49 @@ TEST(MemoryAndLifecycle, ClearForcesImmediateHeapReleaseInMapMode) {
     // We check that the mode has reset to vector and is ready to accept data again
     map.add("dev", "new_param", ParameterValue(static_cast<int64_t>(42)));
     CHECK_EQ(map.size(), static_cast<size_t>(1));
+}
+
+// --------------------------------------------------------------------
+// Group: MoveSemantics — a moved-from container must stay usable
+// --------------------------------------------------------------------
+
+static void fill(HybridMessageMap& map, int count) {
+    for (int i = 0; i < count; ++i) map.add("dev", "p" + std::to_string(i), ParameterValue(int64_t{ i }));
+}
+
+static void check_empty_and_usable(HybridMessageMap& map) {
+    CHECK_EQ(map.size(), size_t{ 0 });
+    CHECK(map.find("dev", "p0") == nullptr);
+    CHECK_FALSE(map.update("dev", "p0", ParameterValue(int64_t{ 1 })));
+    // Enough elements to go through the switch from vector to map mode again
+    fill(map, 200);
+    CHECK_EQ(map.size(), size_t{ 200 });
+    CHECK_NOT_NULL(map.find("dev", "p199"));
+}
+
+TEST(MoveSemantics, MovedFromContainerIsEmptyAndUsable) {
+    for (int count : { 3, 200 }) { // vector mode, map mode
+        HybridMessageMap source;
+        fill(source, count);
+        HybridMessageMap target(std::move(source));
+        CHECK_EQ(target.size(), static_cast<size_t>(count));
+        CHECK_NOT_NULL(target.find("dev", "p0"));
+        check_empty_and_usable(source);
+
+        HybridMessageMap assigned;
+        fill(assigned, 5);
+        assigned = std::move(target);
+        CHECK_EQ(assigned.size(), static_cast<size_t>(count));
+        check_empty_and_usable(target);
+    }
+}
+
+TEST(MoveSemantics, MovedFromContainerWithReserveIsUsable) {
+    HybridMessageMap source(FrameConfig{ 1000 });
+    HybridMessageMap target(std::move(source));
+    CHECK_EQ(target.size(), size_t{ 0 });
+    check_empty_and_usable(source);
+    check_empty_and_usable(target);
 }
 
 // --------------------------------------------------------------------
